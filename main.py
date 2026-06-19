@@ -1,9 +1,13 @@
+import base64
 import csv
+import html
 import io
 import logging
 import random
+import re
 import threading
 import time
+import zlib
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
@@ -13,7 +17,7 @@ from typing import Any, Dict, Generator, List, Optional, Set, Tuple
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from ultralytics import YOLO
 import uvicorn
@@ -350,6 +354,7 @@ class DetectionApp:
         self.config = config
         self._ensure_directories()
         self.internal_panel_image = Path("img/internal.png")
+        self.panel_document_pdf = Path("docs/Panel Document.pdf")
         self.browser_mode = str(self.config.CAMERA_SOURCE).lower() == "browser"
         self.capture_thread = None if self.browser_mode else VideoCaptureThread(self.config.CAMERA_SOURCE)
         self.processor = YoloProcessor(
@@ -382,6 +387,354 @@ class DetectionApp:
         for path in [self.config.SCREENSHOT_DIR, self.config.RECORDING_DIR, self.config.LOG_DIR, Path("models")]:
             path.mkdir(parents=True, exist_ok=True)
 
+    def _build_pdf_preview_html(self) -> str:
+        document_path = self.panel_document_pdf
+        if not document_path.exists():
+            raise HTTPException(status_code=404, detail="Panel document not found")
+
+        try:
+            import fitz  # type: ignore
+
+            with fitz.open(document_path) as document:
+                page_count = len(document)
+
+            if page_count:
+                page_images = "\n".join(
+                    f'<img class="pdf-page-image" src="/panel-document-page/{page_number}" alt="Panel document page {page_number}" />'
+                    for page_number in range(1, page_count + 1)
+                )
+                return f"""
+                <!DOCTYPE html>
+                <html lang="en">
+                    <head>
+                        <meta charset="UTF-8" />
+                        <style>
+                            * {{
+                                box-sizing: border-box;
+                            }}
+                            body {{
+                                margin: 0;
+                                padding: 12px;
+                                background: #334155;
+                                overflow: auto;
+                            }}
+                            .pdf-toolbar {{
+                                position: fixed;
+                                top: 14px;
+                                right: 14px;
+                                z-index: 10;
+                                display: inline-flex;
+                                align-items: center;
+                                flex-direction: column;
+                                gap: 8px;
+                                padding: 8px;
+                                border-radius: 10px;
+                                background: rgba(15, 23, 42, 0.92);
+                                box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+                            }}
+                            .pdf-toolbar button {{
+                                width: 34px;
+                                height: 34px;
+                                border: 1px solid rgba(148, 163, 184, 0.35);
+                                border-radius: 8px;
+                                background: #0f172a;
+                                color: #f8fafc;
+                                font-size: 18px;
+                                font-weight: 800;
+                                cursor: pointer;
+                            }}
+                            .pdf-toolbar span {{
+                                min-width: 46px;
+                                color: #f8fafc;
+                                font: 700 13px Helvetica, Arial, sans-serif;
+                                text-align: center;
+                            }}
+                            .pdf-document {{
+                                display: grid;
+                                justify-content: start;
+                                gap: 24px;
+                                min-width: max-content;
+                                padding-right: 58px;
+                                zoom: var(--pdf-zoom, 1);
+                            }}
+                            .pdf-page-image {{
+                                display: block;
+                                width: 612px;
+                                height: auto;
+                                background: #fff;
+                                box-shadow: 0 18px 48px rgba(15, 23, 42, 0.34);
+                            }}
+                        </style>
+                    </head>
+                    <body>
+                        <div class="pdf-toolbar" aria-label="PDF zoom controls">
+                            <button id="pdf-zoom-out" type="button" aria-label="Zoom out">-</button>
+                            <span id="pdf-zoom-value">100%</span>
+                            <button id="pdf-zoom-in" type="button" aria-label="Zoom in">+</button>
+                        </div>
+                        <div class="pdf-document">
+                            {page_images}
+                        </div>
+                        <script>
+                            let pdfZoom = 1;
+                            const pdfDocument = document.querySelector('.pdf-document');
+                            const pdfZoomValue = document.getElementById('pdf-zoom-value');
+
+                            function setPdfZoom(nextZoom) {{
+                                pdfZoom = Math.min(2.5, Math.max(0.5, nextZoom));
+                                pdfDocument.style.setProperty('--pdf-zoom', pdfZoom);
+                                pdfZoomValue.textContent = `${{Math.round(pdfZoom * 100)}}%`;
+                            }}
+
+                            document.getElementById('pdf-zoom-out').addEventListener('click', () => setPdfZoom(pdfZoom - 0.1));
+                            document.getElementById('pdf-zoom-in').addEventListener('click', () => setPdfZoom(pdfZoom + 0.1));
+                            setPdfZoom(1);
+                        </script>
+                    </body>
+                </html>
+                """
+        except Exception:
+            pass
+
+        pages: List[str] = []
+        pdf_bytes = document_path.read_bytes()
+        for match in re.finditer(rb"stream\r?\n(.*?)endstream", pdf_bytes, re.S):
+            raw_stream = match.group(1).strip()
+            if raw_stream.endswith(b"~>"):
+                raw_stream = raw_stream[:-2]
+
+            try:
+                decoded_stream = zlib.decompress(base64.a85decode(raw_stream, adobe=False))
+            except Exception:
+                continue
+
+            page_html = self._build_pdf_page_html(decoded_stream)
+            if page_html:
+                pages.append(page_html)
+
+        rendered_pages = "\n".join(pages) or '<div class="pdf-page"><span class="pdf-text" style="left:72px;top:72px;">Panel document content could not be previewed.</span></div>'
+        return f"""
+        <!DOCTYPE html>
+        <html lang="en">
+            <head>
+                <meta charset="UTF-8" />
+                <style>
+                    * {{
+                        box-sizing: border-box;
+                    }}
+                    body {{
+                        margin: 0;
+                        padding: 12px;
+                        background: #334155;
+                        color: #0f172a;
+                        font-family: Helvetica, Arial, sans-serif;
+                        overflow: auto;
+                    }}
+                    .pdf-toolbar {{
+                        position: fixed;
+                        top: 14px;
+                        right: 14px;
+                        z-index: 10;
+                        display: inline-flex;
+                        align-items: center;
+                        flex-direction: column;
+                        gap: 8px;
+                        padding: 8px;
+                        border-radius: 10px;
+                        background: rgba(15, 23, 42, 0.92);
+                        box-shadow: 0 12px 28px rgba(15, 23, 42, 0.28);
+                    }}
+                    .pdf-toolbar button {{
+                        width: 34px;
+                        height: 34px;
+                        border: 1px solid rgba(148, 163, 184, 0.35);
+                        border-radius: 8px;
+                        background: #0f172a;
+                        color: #f8fafc;
+                        font-size: 18px;
+                        font-weight: 800;
+                        cursor: pointer;
+                    }}
+                    .pdf-toolbar span {{
+                        min-width: 46px;
+                        color: #f8fafc;
+                        font: 700 13px Helvetica, Arial, sans-serif;
+                        text-align: center;
+                    }}
+                    .pdf-document {{
+                        display: grid;
+                        justify-content: start;
+                        gap: 24px;
+                        min-width: max-content;
+                        padding-right: 58px;
+                        zoom: var(--pdf-zoom, 1);
+                    }}
+                    .pdf-page {{
+                        position: relative;
+                        width: 612px;
+                        height: 792px;
+                        background: #ffffff;
+                        overflow: hidden;
+                        box-shadow: 0 18px 48px rgba(15, 23, 42, 0.34);
+                        flex: 0 0 auto;
+                    }}
+                    .pdf-text {{
+                        position: absolute;
+                        white-space: pre;
+                        color: #000;
+                        font-family: Helvetica, Arial, sans-serif;
+                        line-height: 1;
+                    }}
+                </style>
+            </head>
+            <body>
+                <div class="pdf-toolbar" aria-label="PDF zoom controls">
+                    <button id="pdf-zoom-out" type="button" aria-label="Zoom out">-</button>
+                    <span id="pdf-zoom-value">100%</span>
+                    <button id="pdf-zoom-in" type="button" aria-label="Zoom in">+</button>
+                </div>
+                <div class="pdf-document">
+                    {rendered_pages}
+                </div>
+                <script>
+                    let pdfZoom = 1;
+                    const pdfDocument = document.querySelector('.pdf-document');
+                    const pdfZoomValue = document.getElementById('pdf-zoom-value');
+
+                    function setPdfZoom(nextZoom) {{
+                        pdfZoom = Math.min(2.5, Math.max(0.5, nextZoom));
+                        pdfDocument.style.setProperty('--pdf-zoom', pdfZoom);
+                        pdfZoomValue.textContent = `${{Math.round(pdfZoom * 100)}}%`;
+                    }}
+
+                    document.getElementById('pdf-zoom-out').addEventListener('click', () => setPdfZoom(pdfZoom - 0.1));
+                    document.getElementById('pdf-zoom-in').addEventListener('click', () => setPdfZoom(pdfZoom + 0.1));
+                    setPdfZoom(1);
+                </script>
+            </body>
+        </html>
+        """
+
+    def _build_pdf_page_html(self, decoded_stream: bytes) -> str:
+        page_width = 612.0
+        page_height = 792.0
+        content = decoded_stream.decode("latin1", errors="ignore")
+        text_items: List[str] = []
+        occupied_rows: Set[int] = set()
+        block_pattern = re.compile(
+            r"1 0 0 1 (?P<cm_x>-?\d+(?:\.\d+)?) (?P<cm_y>-?\d+(?:\.\d+)?) cm(?P<body>.*?BT (?P<text>.*?) ET)",
+            re.S,
+        )
+
+        for block in block_pattern.finditer(content):
+            text_body = block.group("text")
+            if " Tj" not in text_body:
+                continue
+
+            text_matrix = re.search(r"1 0 0 1 (?P<x>-?\d+(?:\.\d+)?) (?P<y>-?\d+(?:\.\d+)?) Tm", text_body)
+            font_match = re.search(r"/F\d+ (?P<size>\d+(?:\.\d+)?) Tf", text_body)
+            leading_match = re.search(r"(?P<leading>\d+(?:\.\d+)?) TL", text_body)
+            if not text_matrix:
+                continue
+
+            cm_x = float(block.group("cm_x"))
+            cm_y = float(block.group("cm_y"))
+            tm_x = float(text_matrix.group("x"))
+            tm_y = float(text_matrix.group("y"))
+            font_size = float(font_match.group("size")) if font_match else 10.0
+            leading = float(leading_match.group("leading")) if leading_match else font_size * 1.2
+            line_index = 0
+
+            for token in re.finditer(r"\(((?:\\.|[^\\()])*)\)\s*Tj|T\*", text_body, re.S):
+                if token.group(1) is None:
+                    line_index += 1
+                    continue
+
+                raw_text = token.group(1).encode("latin1", errors="ignore")
+                text = self._decode_pdf_text(raw_text)
+                if not text:
+                    continue
+
+                left = cm_x + tm_x
+                baseline = cm_y + tm_y - (line_index * leading)
+                top = page_height - baseline - font_size
+                row_key = int(round(top))
+                while row_key in occupied_rows:
+                    top += leading
+                    row_key = int(round(top))
+                occupied_rows.add(row_key)
+                safe_text = html.escape(text)
+                text_items.append(
+                    f'<span class="pdf-text" style="left:{left:.2f}px;top:{top:.2f}px;font-size:{font_size:.2f}px;">{safe_text}</span>'
+                )
+
+        if not text_items:
+            return ""
+
+        return f'<div class="pdf-page" style="width:{page_width:.0f}px;height:{page_height:.0f}px;">{"".join(text_items)}</div>'
+
+    @staticmethod
+    def _decode_pdf_text(value: bytes) -> str:
+        output = bytearray()
+        index = 0
+        escapes = {
+            ord("n"): ord("\n"),
+            ord("r"): ord("\r"),
+            ord("t"): ord("\t"),
+            ord("b"): ord("\b"),
+            ord("f"): ord("\f"),
+            ord("("): ord("("),
+            ord(")"): ord(")"),
+            ord("\\"): ord("\\"),
+        }
+
+        while index < len(value):
+            char = value[index]
+            if char != ord("\\"):
+                output.append(char)
+                index += 1
+                continue
+
+            index += 1
+            if index >= len(value):
+                break
+
+            escaped = value[index]
+            if ord("0") <= escaped <= ord("7"):
+                octal = bytes([escaped])
+                index += 1
+                for _ in range(2):
+                    if index < len(value) and ord("0") <= value[index] <= ord("7"):
+                        octal += bytes([value[index]])
+                        index += 1
+                    else:
+                        break
+                output.append(int(octal, 8))
+                continue
+
+            output.append(escapes.get(escaped, escaped))
+            index += 1
+
+        return output.decode("cp1252", errors="replace").strip()
+
+    def _render_pdf_page_png(self, page_number: int) -> bytes:
+        document_path = self.panel_document_pdf
+        if not document_path.exists():
+            raise HTTPException(status_code=404, detail="Panel document not found")
+
+        try:
+            import fitz  # type: ignore
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="PDF image rendering requires PyMuPDF") from exc
+
+        with fitz.open(document_path) as document:
+            if page_number < 1 or page_number > len(document):
+                raise HTTPException(status_code=404, detail="Panel document page not found")
+
+            page = document.load_page(page_number - 1)
+            pixmap = page.get_pixmap(matrix=fitz.Matrix(2, 2), alpha=False)
+            return pixmap.tobytes("png")
+
     def _build_web_app(self) -> FastAPI:
         app = FastAPI(title="YOLO11 Live Detection")
         app.mount("/img", StaticFiles(directory="img"), name="img")
@@ -399,6 +752,18 @@ class DetectionApp:
             if not panel_path.exists():
                 raise HTTPException(status_code=404, detail="Internal panel image not found")
             return FileResponse(panel_path)
+
+        @app.get("/panel-document", response_class=HTMLResponse)
+        async def panel_document() -> HTMLResponse:
+            return HTMLResponse(content=self._build_pdf_preview_html())
+
+        @app.get("/panel-document-preview", response_class=HTMLResponse)
+        async def panel_document_preview() -> HTMLResponse:
+            return HTMLResponse(content=self._build_pdf_preview_html())
+
+        @app.get("/panel-document-page/{page_number}")
+        async def panel_document_page(page_number: int) -> Response:
+            return Response(content=self._render_pdf_page_png(page_number), media_type="image/png")
 
         @app.post("/ems-panel/view")
         async def open_ems_panel() -> Dict[str, Any]:
@@ -539,6 +904,10 @@ class DetectionApp:
                         .panel-back {{ position: absolute; top: 16px; left: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid rgba(148,163,184,0.28); border-radius: 999px; background: rgba(8,15,28,0.92); color: #f8fafc; font-weight: 800; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4); z-index: 20; }}
                         .panel-back:hover {{ background: rgba(14, 23, 41, 0.96); }}
                         .panel-back svg {{ width: 18px; height: 18px; fill: currentColor; flex: 0 0 auto; }}
+                        .panel-info {{ position: absolute; top: 16px; right: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid rgba(125,211,252,0.44); border-radius: 999px; background: rgba(8,15,28,0.92); color: #e0f2fe; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4); }}
+                        .panel-info:hover {{ background: rgba(14, 23, 41, 0.96); }}
+                        .panel-info svg {{ width: 20px; height: 20px; fill: currentColor; }}
+                        .panel-document {{ width: 100%; height: min(78vh, 820px); min-height: 520px; display: block; border: 0; background: #f8fafc; }}
                         .hidden {{ display: none !important; }}
                         .browser-cam {{ min-height: 320px; display: flex; align-items: center; justify-content: center; background: #000; }}
                         .browser-cam video {{ width: 100%; height: auto; display: block; object-fit: cover; }}
@@ -585,9 +954,14 @@ class DetectionApp:
                                             <svg viewBox="0 0 24 24" aria-hidden="true">
                                                 <path d="M15.5 4.5 8 12l7.5 7.5-1.4 1.4L5.2 12l8.9-8.9 1.4 1.4Z"/>
                                             </svg>
-                                            <span>Back</span>
+                                         
                                         </button>
-                                        <div class="stream-frame">
+                                        <div class="stream-frame" id="internal-image-frame">
+                                            <button class="panel-info" id="panel-info-button" type="button" aria-label="Open panel document">
+                                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                    <path d="M11 17h2v-6h-2v6Zm0-8h2V7h-2v2Zm1 13a10 10 0 1 1 0-20 10 10 0 0 1 0 20Zm0-2a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/>
+                                                </svg>
+                                            </button>
                                             <img src="/internal-panel" alt="EMS Panel internal layout" />
                                             <div class="panel-overlay">
                                                 <div class="panel-marker" id="kwh-marker" style="left: 27%; top: 35%;">
@@ -595,7 +969,6 @@ class DetectionApp:
                                                         <svg viewBox="0 0 24 24" aria-hidden="true">
                                                             <path d="M12 2C7.58 2 4 5.58 4 10c0 5.25 5.16 10.24 7.23 12.07a1.16 1.16 0 0 0 1.54 0C14.84 20.24 20 15.25 20 10c0-4.42-3.58-8-8-8Zm0 11.5A3.5 3.5 0 1 1 12 6a3.5 3.5 0 0 1 0 7.5Z"/>
                                                         </svg>
-                                                        <span>KWH</span>
                                                     </button>
                                                     <div class="panel-point-details" id="kwh-details">
                                                         <span>KWH</span>
@@ -607,7 +980,6 @@ class DetectionApp:
                                                         <svg viewBox="0 0 24 24" aria-hidden="true">
                                                             <path d="M12 2a3 3 0 0 0-3 3v8.17A5 5 0 1 0 15 13.17V5a3 3 0 0 0-3-3Zm1 11.59V5a1 1 0 0 0-2 0v8.59a3 3 0 1 0 2 0Z"/>
                                                         </svg>
-                                                        <span>Temperature</span>
                                                     </button>
                                                     <div class="panel-point-details" id="temperature-details">
                                                         <span>Temperature</span>
@@ -615,6 +987,9 @@ class DetectionApp:
                                                     </div>
                                                 </div>
                                             </div>
+                                        </div>
+                                        <div class="stream-frame hidden" id="panel-document-frame">
+                                            <iframe class="panel-document" id="panel-document-viewer" data-src="/panel-document-preview" title="Panel Document"></iframe>
                                         </div>
                                     </div>
                                 </div>
@@ -658,7 +1033,7 @@ class DetectionApp:
                      
                     </main>
                     <script>
-                        const panelState = {{ detected: false, manualView: false, bbox: null, coordinates: null, liveReadingOpen: false, metrics: {{ kwh: 0, temperature: 0 }} }};
+                        const panelState = {{ detected: false, manualView: false, bbox: null, coordinates: null, liveReadingOpen: false, documentOpen: false, metrics: {{ kwh: 0, temperature: 0 }} }};
 
                         function getLiveMediaElement() {{
                             return document.getElementById('live-media') || document.querySelector('[data-live-media="true"]');
@@ -752,18 +1127,35 @@ class DetectionApp:
                         function applyPanelViewState() {{
                             const liveView = document.getElementById('live-view');
                             const internalView = document.getElementById('internal-view');
-                            const openButton = document.getElementById('ems-open-button');
 
                             if (panelState.manualView) {{
                                 liveView.classList.add('hidden');
                                 internalView.classList.remove('hidden');
                                 hideEmsButtons();
+                                applyInternalPanelState();
                                 return;
                             }}
 
+                            panelState.documentOpen = false;
                             liveView.classList.remove('hidden');
                             internalView.classList.add('hidden');
                             positionEmsButtons();
+                        }}
+
+                        function applyInternalPanelState() {{
+                            document.getElementById('internal-image-frame').classList.toggle('hidden', panelState.documentOpen);
+                            document.getElementById('panel-document-frame').classList.toggle('hidden', !panelState.documentOpen);
+                        }}
+
+                        function openPanelDocument() {{
+                            panelState.documentOpen = true;
+                            const viewer = document.getElementById('panel-document-viewer');
+                            if (!viewer.getAttribute('src')) {{
+                                viewer.setAttribute('src', viewer.dataset.src);
+                            }}
+                            setPanelMarkerExpanded('kwh-marker', false);
+                            setPanelMarkerExpanded('temperature-marker', false);
+                            applyInternalPanelState();
                         }}
 
                         function showEmsLiveReading() {{
@@ -791,15 +1183,23 @@ class DetectionApp:
                             }} catch (error) {{
                             }}
                             panelState.manualView = true;
+                            panelState.documentOpen = false;
                             applyPanelViewState();
                         }}
 
                         async function closeEmsPanel() {{
+                            if (panelState.documentOpen) {{
+                                panelState.documentOpen = false;
+                                applyInternalPanelState();
+                                return;
+                            }}
+
                             try {{
                                 await fetch('/ems-panel/back', {{ method: 'POST' }});
                             }} catch (error) {{
                             }}
                             panelState.manualView = false;
+                            panelState.documentOpen = false;
                             applyPanelViewState();
                         }}
 
@@ -841,6 +1241,7 @@ class DetectionApp:
                         updateStatus();
                         document.getElementById('ems-open-button').addEventListener('click', openEmsPanel);
                         document.getElementById('ems-back-button').addEventListener('click', closeEmsPanel);
+                        document.getElementById('panel-info-button').addEventListener('click', openPanelDocument);
                         document.getElementById('ems-center-button').addEventListener('click', showEmsLiveReading);
                         window.addEventListener('resize', positionEmsButtons);
                         document.getElementById('kwh-button').addEventListener('click', () => setPanelMarkerExpanded('kwh-marker', !document.getElementById('kwh-marker').classList.contains('expanded')));
