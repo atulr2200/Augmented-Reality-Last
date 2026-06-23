@@ -1407,3 +1407,27 @@
 2026-06-23 11:56:22,106 [INFO] Keyboard interrupt received
 2026-06-23 11:56:22,107 [INFO] Shutting down application
 2026-06-23 11:56:22,109 [INFO] Stopping inference thread
+2026-06-23 12:17:34,236 [INFO] Application initializing
+2026-06-23 12:17:34,238 [WARNING] Custom model models/best.pt not found, falling back to yolo11n.pt
+2026-06-23 12:17:34,359 [INFO] Starting detection application
+2026-06-23 12:17:34,379 [INFO] Starting inference thread
+2026-06-23 12:17:34,397 [INFO] Started FastAPI web server on http://0.0.0.0:9000
+2026-06-23 12:38:17,982 [INFO] Keyboard interrupt received
+2026-06-23 12:38:17,982 [INFO] Shutting down application
+2026-06-23 12:38:17,993 [INFO] Stopping inference thread
+2026-06-23 12:39:48,955 [INFO] Application initializing
+2026-06-23 12:39:48,957 [WARNING] Custom model models/best.pt not found, falling back to yolo11n.pt
+2026-06-23 12:39:49,067 [INFO] Starting detection application
+2026-06-23 12:39:49,069 [INFO] Starting inference thread
+2026-06-23 12:39:49,076 [INFO] Started FastAPI web server on http://0.0.0.0:9000
+2026-06-23 12:46:33,264 [INFO] Keyboard interrupt received
+2026-06-23 12:46:33,264 [INFO] Shutting down application
+2026-06-23 12:46:33,271 [INFO] Stopping inference thread
+2026-06-23 13:16:00,050 [INFO] Application initializing
+2026-06-23 13:16:00,052 [WARNING] Custom model models/best.pt not found, falling back to yolo11n.pt
+2026-06-23 13:16:00,142 [INFO] Starting detection application
+2026-06-23 13:16:00,142 [INFO] Starting inference thread
+2026-06-23 13:16:00,149 [INFO] Started FastAPI web server on http://0.0.0.0:9000
+2026-06-23 13:19:47,568 [INFO] Keyboard interrupt received
+2026-06-23 13:19:47,569 [INFO] Shutting down application
+2026-06-23 13:19:47,622 [INFO] Stopping inference thread

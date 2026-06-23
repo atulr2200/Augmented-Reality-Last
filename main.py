@@ -855,58 +855,69 @@ class DetectionApp:
                         :root {{
                             color-scheme: dark;
                             font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-                            background: #0d1117;
+                            background: #05070c;
                             color: #f8fafc;
+                            --ar-cyan: #22d3ee;
+                            --ar-green: #34d399;
+                            --ar-pink: #f472b6;
+                            --ar-amber: #fbbf24;
+                            --ar-panel: rgba(7, 13, 24, 0.72);
+                            --ar-border: rgba(125, 211, 252, 0.28);
                         }}
                         * {{ box-sizing: border-box; }}
-                        body {{ margin: 0; padding: 0; min-height: 100vh; background: radial-gradient(circle at top right, rgba(96,165,250,0.18), transparent 30%), #070b13; }}
-                        header {{ padding: 24px 32px; border-bottom: 1px solid rgba(255,255,255,0.08); }}
-                        .brand {{ display: flex; align-items: center; gap: 1px; margin-bottom: 8px; }}
-                        .logo {{width: 100px; height: auto;}}
-                        .brand h1 {{ margin: 0; font-size: 1.8rem; letter-spacing: -0.04em; }}
-                        .brand span {{ font-size: 0.95rem; color: #94a3b8; }}
-                        .container {{ width: min(1200px, calc(100% - 32px)); margin: 28px auto; }}
+                        body {{ margin: 0; padding: 0; min-height: 100vh; background: linear-gradient(135deg, #030712 0%, #07111f 38%, #0b1020 68%, #111827 100%); color: #f8fafc; overflow-x: hidden; }}
+                        body::before {{ content: ""; position: fixed; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(34,211,238,0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(52,211,153,0.055) 1px, transparent 1px), linear-gradient(135deg, transparent 0 48%, rgba(244,114,182,0.08) 49%, transparent 52%); background-size: 42px 42px, 42px 42px, 240px 240px; mask-image: linear-gradient(to bottom, rgba(0,0,0,0.8), rgba(0,0,0,0.18)); }}
+                        body::after {{ content: ""; position: fixed; inset: 0; pointer-events: none; background: repeating-linear-gradient(to bottom, rgba(255,255,255,0.035) 0, rgba(255,255,255,0.035) 1px, transparent 1px, transparent 5px); opacity: 0.18; mix-blend-mode: screen; }}
+                        header {{ position: relative; padding: 24px 32px; border-bottom: 1px solid rgba(125,211,252,0.22); background: linear-gradient(90deg, rgba(7,13,24,0.92), rgba(15,23,42,0.74), rgba(6,78,59,0.36)); box-shadow: 0 18px 60px rgba(0,0,0,0.32); backdrop-filter: blur(18px); }}
+                        header::after {{ content: ""; position: absolute; left: 32px; right: 32px; bottom: -1px; height: 1px; background: linear-gradient(90deg, transparent, var(--ar-cyan), var(--ar-green), var(--ar-pink), transparent); opacity: 0.86; }}
+                        .brand {{ display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }}
+                        .logo {{width: 100px; height: auto; filter: drop-shadow(0 0 16px rgba(34,211,238,0.34));}}
+                        .brand h1 {{ margin: 0; font-size: 1.8rem; letter-spacing: 0; color: #f8fafc; text-shadow: 0 0 24px rgba(34,211,238,0.42); }}
+                        .brand span {{ font-size: 0.95rem; color: #a7f3d0; letter-spacing: 0; }}
+                        .container {{ position: relative; width: min(1200px, calc(100% - 32px)); margin: 28px auto; }}
                         .panel-grid {{ display: block; grid-template-columns: 1.5fr 0.85fr; gap: 24px; align-items: start; }}
-                        .card {{ background: rgba(15, 23, 42, 0.92); border: 1px solid rgba(148,163,184,0.12); border-radius: 24px; padding: 22px; box-shadow: 0 24px 64px rgba(15,23,42,0.35); }}
-                        .card h2 {{ margin-top: 0; margin-bottom: 16px; font-size: 1.2rem; color: #e2e8f0; }}
+                        .card {{ position: relative; background: linear-gradient(145deg, rgba(8,13,26,0.86), rgba(10,24,35,0.72)); border: 1px solid var(--ar-border); border-radius: 24px; padding: 22px; box-shadow: 0 28px 90px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.08); backdrop-filter: blur(18px); }}
+                        .card::before {{ content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(135deg, rgba(34,211,238,0.18), transparent 28%, transparent 68%, rgba(52,211,153,0.16)); opacity: 0.88; }}
+                        .card h2 {{ position: relative; margin-top: 0; margin-bottom: 16px; font-size: 1.2rem; color: #ecfeff; letter-spacing: 0; text-shadow: 0 0 20px rgba(34,211,238,0.32); }}
                         .status-grid {{ display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }}
-                        .status-card {{ padding: 18px; border-radius: 20px; background: rgba(30, 41, 59, 0.95); border: 1px solid rgba(148,163,184,0.1); }}
-                        .status-label {{ display: block; margin-bottom: 8px; font-size: 0.85rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.08em; }}
-                        .status-value {{ font-size: 1.60rem; font-weight: 700; color: #fff; }}
+                        .status-card {{ padding: 18px; border-radius: 20px; background: rgba(3, 7, 18, 0.62); border: 1px solid rgba(52,211,153,0.18); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }}
+                        .status-label {{ display: block; margin-bottom: 8px; font-size: 0.85rem; color: #99f6e4; text-transform: uppercase; letter-spacing: 0; }}
+                        .status-value {{ font-size: 1.60rem; font-weight: 700; color: #fff; text-shadow: 0 0 18px rgba(52,211,153,0.28); }}
                         .status-value span {{ font-size: 1rem; color: #94a3b8; margin-left: 6px; }}
                         .info-list {{ list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }}
-                        .info-list li {{ display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 16px; background: rgba(71, 85, 105, 0.16); }}
+                        .info-list li {{ display: flex; justify-content: space-between; gap: 16px; padding: 12px 14px; border-radius: 16px; background: rgba(15, 23, 42, 0.5); border: 1px solid rgba(125,211,252,0.12); }}
                         .info-label {{ color: #cbd5e1; }}
                         .info-value {{ color: #fff; font-weight: 600; }}
-                        .live-stream {{ width: 100%; border-radius: 22px; overflow: hidden; background: #020617; border: 1px solid rgba(148,163,184,0.12); }}
+                        .live-stream {{ width: 100%; border-radius: 22px; overflow: hidden; background: #020617; border: 1px solid rgba(34,211,238,0.28); box-shadow: 0 0 0 1px rgba(52,211,153,0.08), 0 22px 80px rgba(8,47,73,0.26); }}
                         .live-stream img {{ width: 100%; height: auto; display: block; }}
                         .stream-shell {{ position: relative; }}
+                        .stream-shell::before {{ content: ""; position: absolute; inset: -10px; pointer-events: none; border-radius: 28px; border: 1px solid rgba(34,211,238,0.16); box-shadow: 0 0 36px rgba(34,211,238,0.12), inset 0 0 28px rgba(52,211,153,0.08); }}
                         .stream-view {{ position: relative; }}
                         .stream-view.hidden {{ display: none !important; }}
-                        .stream-frame {{ position: relative; border-radius: 22px; overflow: hidden; background: #020617; border: 1px solid rgba(148,163,184,0.12); }}
+                        .stream-frame {{ position: relative; border-radius: 22px; overflow: hidden; background: #020617; border: 1px solid rgba(34,211,238,0.28); box-shadow: 0 22px 80px rgba(8,47,73,0.26), inset 0 0 34px rgba(34,211,238,0.06); }}
                         .stream-frame img {{ width: 100%; display: block; }}
                         .panel-overlay {{position: absolute; top: 0; left: 0; width: 100%; height: 100%;  z-index: 10;}}
                         .panel-marker {{ position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }}
-                        .panel-dot {{ width: 14px; height: 14px; border-radius: 999px; background: #22c55e; box-shadow: 0 0 0 8px rgba(34,197,94,0.18); }}
-                        .panel-tag {{ padding: 6px 10px; border-radius: 999px; background: rgba(15,23,42,0.92); border: 1px solid rgba(148,163,184,0.22); color: #e2e8f0; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }}
+                        .panel-dot {{ width: 14px; height: 14px; border-radius: 999px; background: var(--ar-green); box-shadow: 0 0 0 8px rgba(52,211,153,0.18), 0 0 22px rgba(52,211,153,0.72); }}
+                        .panel-tag {{ padding: 6px 10px; border-radius: 999px; background: rgba(7,13,24,0.92); border: 1px solid rgba(125,211,252,0.28); color: #e2e8f0; font-size: 0.8rem; font-weight: 700; white-space: nowrap; box-shadow: 0 0 22px rgba(34,211,238,0.12); }}
                         .panel-metric {{ color: #7dd3fc; font-weight: 800; margin-left: 6px; }}
-                        .panel-point-button {{ display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid rgba(125,211,252,0.42); border-radius: 999px; background: rgba(8,15,28,0.94); color: #e0f2fe; font-size: 0.8rem; font-weight: 800; cursor: pointer; box-shadow: 0 16px 36px rgba(2,6,23,0.38); }}
-                        .panel-point-button:hover {{ background: rgba(14,23,41,0.98); }}
+                        .panel-point-button {{ display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border: 1px solid rgba(125,211,252,0.5); border-radius: 999px; background: linear-gradient(135deg, rgba(8,15,28,0.96), rgba(8,47,73,0.82)); color: #e0f2fe; font-size: 0.8rem; font-weight: 800; cursor: pointer; box-shadow: 0 16px 36px rgba(2,6,23,0.38), 0 0 24px rgba(34,211,238,0.2); backdrop-filter: blur(12px); }}
+                        .panel-point-button:hover {{ background: linear-gradient(135deg, rgba(14,23,41,0.98), rgba(6,78,59,0.78)); }}
                         .panel-point-button svg {{ width: 15px; height: 15px; fill: currentColor; flex: 0 0 auto; }}
-                        .panel-point-details {{ display: none; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: rgba(15,23,42,0.96); border: 1px solid rgba(148,163,184,0.25); color: #f8fafc; font-size: 0.82rem; font-weight: 700; white-space: nowrap; }}
+                        .panel-point-details {{ display: none; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; background: rgba(7,13,24,0.96); border: 1px solid rgba(125,211,252,0.32); color: #f8fafc; font-size: 0.82rem; font-weight: 700; white-space: nowrap; box-shadow: 0 16px 36px rgba(2,6,23,0.38); }}
                         .panel-marker.expanded .panel-point-details {{ display: inline-flex; }}
-                        .panel-action {{ position: absolute; z-index: 30; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 5px 5px; border: 1px solid rgba(125,211,252,0.4); border-radius: 999px; background: rgba(8,15,28,0.92); color: #e0f2fe; font-weight: 800; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4); will-change: left, top, transform; }}
-                        .panel-action:hover {{ background: rgba(14, 23, 41, 0.96); }}
+                        .panel-action {{ position: absolute; z-index: 30; display: inline-flex; align-items: center; justify-content: center; gap: 10px; padding: 5px 5px; border: 1px solid rgba(125,211,252,0.5); border-radius: 999px; background: linear-gradient(135deg, rgba(8,15,28,0.94), rgba(8,47,73,0.78)); color: #e0f2fe; font-weight: 800; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 26px rgba(34,211,238,0.28); will-change: left, top, transform; backdrop-filter: blur(12px); }}
+                        .panel-action:hover {{ background: linear-gradient(135deg, rgba(14,23,41,0.98), rgba(6,78,59,0.82)); box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 32px rgba(52,211,153,0.34); }}
                         .panel-action svg {{ width: 10px; height: 10px; fill: currentColor; flex: 0 0 auto; }}
-                        .panel-center-action {{ width: 20px; height: 20px; padding: 0; border-radius: 999px; background: rgba(37,99,235,0.94); border-color: rgba(147,197,253,0.58); }}
-                        .panel-live-reading {{ position: absolute; z-index: 31; min-width: 132px; padding: 9px 12px; border-radius: 12px; background: rgba(8,15,28,0.95); border: 1px solid rgba(125,211,252,0.42); color: #f8fafc; box-shadow: 0 18px 42px rgba(2,6,23,0.4); transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; }}
+                        .panel-center-action {{ width: 20px; height: 20px; padding: 0; border-radius: 999px; background: linear-gradient(135deg, rgba(34,211,238,0.96), rgba(52,211,153,0.88)); border-color: rgba(236,254,255,0.62); color: #03121d; }}
+                        .panel-live-reading {{ position: absolute; z-index: 31; min-width: 132px; padding: 9px 12px; border-radius: 12px; background: linear-gradient(135deg, rgba(8,15,28,0.96), rgba(15,23,42,0.9)); border: 1px solid rgba(125,211,252,0.48); color: #f8fafc; box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 28px rgba(34,211,238,0.18); transform: translate(-50%, calc(-100% - 14px)); pointer-events: none; backdrop-filter: blur(14px); }}
                         .panel-live-reading strong {{ display: block; font-size: 0.76rem; color: #7dd3fc; margin-bottom: 5px; }}
                         .panel-live-reading span {{ display: block; font-size: 0.82rem; font-weight: 800; white-space: nowrap; }}
-                        .panel-back {{ position: absolute; top: 16px; left: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid rgba(148,163,184,0.28); border-radius: 999px; background: rgba(8,15,28,0.92); color: #f8fafc; font-weight: 800; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4); z-index: 20; }}
-                        .panel-back:hover {{ background: rgba(14, 23, 41, 0.96); }}
+                        .panel-back {{ position: absolute; top: 16px; left: 16px; z-index: 3; display: inline-flex; align-items: center; gap: 10px; padding: 12px 16px; border: 1px solid rgba(125,211,252,0.32); border-radius: 999px; background: rgba(8,15,28,0.92); color: #f8fafc; font-weight: 800; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 22px rgba(34,211,238,0.16); z-index: 20; backdrop-filter: blur(12px); }}
+                        .panel-back:hover {{ background: rgba(14, 23, 41, 0.96); box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 28px rgba(52,211,153,0.22); }}
                         .panel-back svg {{ width: 18px; height: 18px; fill: currentColor; flex: 0 0 auto; }}
-                        .panel-info {{ position: absolute; top: 16px; right: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid rgba(125,211,252,0.44); border-radius: 999px; background: rgba(8,15,28,0.92); color: #e0f2fe; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4); }}
-                        .panel-info:hover {{ background: rgba(14, 23, 41, 0.96); }}
+                        .panel-info {{ position: absolute; top: 16px; right: 16px; z-index: 20; display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; border: 1px solid rgba(125,211,252,0.5); border-radius: 999px; background: linear-gradient(135deg, rgba(8,15,28,0.92), rgba(8,47,73,0.72)); color: #e0f2fe; cursor: pointer; box-shadow: 0 18px 42px rgba(2,6,23,0.4), 0 0 26px rgba(34,211,238,0.22); backdrop-filter: blur(12px); }}
+                        .panel-info:hover {{ background: linear-gradient(135deg, rgba(14,23,41,0.96), rgba(6,78,59,0.78)); }}
                         .panel-info svg {{ width: 20px; height: 20px; fill: currentColor; }}
                         .panel-document {{ width: 100%; height: min(78vh, 820px); min-height: 520px; display: block; border: 0; background: #f8fafc; }}
                         .hidden {{ display: none !important; }}
@@ -914,7 +925,7 @@ class DetectionApp:
                         .browser-cam video {{ width: 100%; height: auto; display: block; object-fit: cover; }}
                         .hidden-canvas {{ display: none; }}
                         .footer {{ margin-top: 26px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); color: #94a3b8; font-size: 0.92rem; }}
-                        .hint {{ margin-top: 14px; font-size: 0.95rem; color: #cbd5e1; }}
+                        .hint {{ margin-top: 14px; font-size: 0.95rem; color: #a7f3d0; }}
                     </style>
                 </head>
                 <body>
