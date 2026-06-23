@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from starlette.requests import ClientDisconnect
 from ultralytics import YOLO
 import uvicorn
 from fastapi.staticfiles import StaticFiles
@@ -1033,7 +1034,8 @@ class DetectionApp:
                      
                     </main>
                     <script>
-                        const panelState = {{ detected: false, manualView: false, bbox: null, coordinates: null, liveReadingOpen: false, documentOpen: false, metrics: {{ kwh: 0, temperature: 0 }} }};
+                        const panelState = {{ detected: false, lastDetectedAt: 0, manualView: false, bbox: null, coordinates: null, liveReadingOpen: false, documentOpen: false, metrics: {{ kwh: 0, temperature: 0 }} }};
+                        const EMS_BUTTON_HOLD_MS = 5000;
 
                         function getLiveMediaElement() {{
                             return document.getElementById('live-media') || document.querySelector('[data-live-media="true"]');
@@ -1053,6 +1055,10 @@ class DetectionApp:
                             document.getElementById('ems-open-button').classList.add('hidden');
                             document.getElementById('ems-center-button').classList.add('hidden');
                             document.getElementById('ems-live-reading').classList.add('hidden');
+                        }}
+
+                        function shouldShowEmsButtons() {{
+                            return panelState.detected || (panelState.lastDetectedAt > 0 && Date.now() - panelState.lastDetectedAt <= EMS_BUTTON_HOLD_MS);
                         }}
 
                         function updateEmsLiveReading() {{
@@ -1082,7 +1088,7 @@ class DetectionApp:
                             const streamShell = document.querySelector('.stream-shell');
                             const coordinates = getPanelCoordinates();
 
-                            if (!panelState.detected || panelState.manualView || !coordinates || !media || !streamShell) {{
+                            if (!shouldShowEmsButtons() || panelState.manualView || !coordinates || !media || !streamShell) {{
                                 hideEmsButtons();
                                 return;
                             }}
@@ -1159,7 +1165,7 @@ class DetectionApp:
                         }}
 
                         function showEmsLiveReading() {{
-                            if (!panelState.detected || panelState.manualView) {{
+                            if (!shouldShowEmsButtons() || panelState.manualView) {{
                                 hideEmsButtons();
                                 return;
                             }}
@@ -1208,9 +1214,16 @@ class DetectionApp:
                                 const response = await fetch('/status');
                                 const data = await response.json();
                                 panelState.detected = Boolean(data.ems_panel_detected);
+                                if (panelState.detected) {{
+                                    panelState.lastDetectedAt = Date.now();
+                                }}
                                 panelState.manualView = Boolean(data.ems_panel_manual_view);
-                                panelState.bbox = Array.isArray(data.ems_panel_bbox) ? data.ems_panel_bbox : null;
-                                panelState.coordinates = data.ems_panel_coordinates || null;
+                                if (Array.isArray(data.ems_panel_bbox)) {{
+                                    panelState.bbox = data.ems_panel_bbox;
+                                }}
+                                if (data.ems_panel_coordinates) {{
+                                    panelState.coordinates = data.ems_panel_coordinates;
+                                }}
                                 panelState.metrics = data.panel_metrics || panelState.metrics;
                                 document.getElementById('status').textContent = data.camera_status;
                                 document.getElementById('detections').textContent = data.detections;
@@ -1232,9 +1245,7 @@ class DetectionApp:
                                 document.getElementById('occupied').textContent = '[]';
                                 document.getElementById('ems-panel').textContent = 'false';
                                 panelState.detected = false;
-                                panelState.bbox = null;
-                                panelState.coordinates = null;
-                                hideEmsButtons();
+                                positionEmsButtons();
                             }}
                         }}
                         setInterval(updateStatus, 250);
@@ -1261,7 +1272,11 @@ class DetectionApp:
             if not self.browser_mode:
                 raise HTTPException(status_code=400, detail="Browser camera mode is disabled")
 
-            body = await request.body()
+            try:
+                body = await request.body()
+            except ClientDisconnect:
+                return {"ok": False, "disconnected": True}
+
             if not body:
                 raise HTTPException(status_code=400, detail="Empty frame")
 
